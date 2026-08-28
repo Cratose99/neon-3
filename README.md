@@ -1,7 +1,39 @@
-# neon-3
+# Neon Rain
 
-This was my final project for class.
+A cyberpunk deck-builder. You are a courier with the Gabriel virus cure-code. Corps and governments have sent their hunters. Build your deck as you fight through four sectors.
 
-After class I have been continuing to work on it when I have time. It is a card game where you build your deck as you move through the different levels. It was a lot of fun to make. It is built in React This application uses firebase, axios calls, bootstrap and many more
+This started as a class final project. The current version is a full client-side revamp of that game: same cards, same enemies, same story — rebuilt so you can actually play it without a database, a login, or a dead Heroku box.
 
-The deployed version of this game can be found at, https://neon-3-1.herokuapp.com/
+## Play
+
+```bash
+npm install
+npm install --prefix client
+npm run dev
+```
+
+Then open [http://localhost:3000](http://localhost:3000).
+
+- **Start new run** — enter a handle and jack in. Progress is saved in the browser.
+- **Resume** — continue the run on this machine.
+- **How to play** — hand of five, two programs a turn, draft after each win.
+
+Production build:
+
+```bash
+npm run build
+npm start
+```
+
+## What's in a run
+
+1. Briefing
+2. Fight `js@n`, `B@m`, `$yber`, then `$pam`
+3. After each win (except the last): claim a legendary, then draft three cards
+4. Health resets each fight. Your deck does not.
+
+Combat is resolved locally. There is no account server.
+
+## Original project notes
+
+The first version used Create React App, class components, MongoDB, and Express just to start a game. Battle state was passed through `react-router` location, card effects could overwrite each other, and winning the fourth fight never reliably reached the victory screen. Those systems are gone. The pixel sprites, rain gifs, and hacking-themed cards are still here.

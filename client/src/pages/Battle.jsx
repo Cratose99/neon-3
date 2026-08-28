@@ -1,0 +1,231 @@
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import deathSprite from "../assets/death.gif";
+import fireSprite from "../assets/fire.gif";
+import idleSprite from "../assets/idle.gif";
+import playerSprite from "../assets/player.png";
+import Card from "../components/Card.jsx";
+import Screen from "../components/Screen.jsx";
+import StatBar from "../components/StatBar.jsx";
+import { useGame } from "../context/GameContext.jsx";
+import { ENEMIES, MAX_PLAY_PER_TURN } from "../data/enemies.js";
+import {
+  chooseEnemyAction,
+  createCombat,
+  drawToHand,
+  resolveEnemyAction,
+  resolvePlayerCards,
+  shuffle,
+} from "../game/engine.js";
+
+const SPRITES = { idle: idleSprite, attack: fireSprite, death: deathSprite };
+
+export default function Battle() {
+  const { run, completeBattle } = useGame();
+  const navigate = useNavigate();
+  const sector = useRef(run?.winCount);
+  const enemy = Number.isInteger(sector.current) ? ENEMIES[sector.current] : null;
+  const timers = useRef([]);
+  const busy = useRef(false);
+
+  const [combat, setCombat] = useState(null);
+  const [deck, setDeck] = useState([]);
+  const [hand, setHand] = useState([]);
+  const [discard, setDiscard] = useState([]);
+  const [playArea, setPlayArea] = useState([]);
+  const [phase, setPhase] = useState("player");
+  const [log, setLog] = useState([]);
+  const [sprite, setSprite] = useState("idle");
+
+  useEffect(() => {
+    if (!run || !enemy) {
+      navigate("/");
+      return undefined;
+    }
+    const drawn = drawToHand(shuffle(run.deck), [], []);
+    setCombat(createCombat(enemy));
+    setDeck(drawn.deck);
+    setHand(drawn.hand);
+    setDiscard(drawn.discard);
+    setPlayArea([]);
+    setPhase("player");
+    setSprite("idle");
+    setLog([`>> contact: ${enemy.name} // ${enemy.title}`]);
+    busy.current = false;
+    return () => {
+      timers.current.forEach((id) => window.clearTimeout(id));
+      timers.current = [];
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- snapshot this fight on mount
+  }, []);
+
+  const later = (ms, fn) => {
+    const id = window.setTimeout(fn, ms);
+    timers.current.push(id);
+  };
+
+  const playFromHand = (index) => {
+    if (phase !== "player" || playArea.length >= MAX_PLAY_PER_TURN) return;
+    const card = hand[index];
+    setHand((h) => h.filter((_, i) => i !== index));
+    setPlayArea((p) => [...p, card]);
+  };
+
+  const bounceToHand = (index) => {
+    if (phase !== "player") return;
+    const card = playArea[index];
+    setPlayArea((p) => p.filter((_, i) => i !== index));
+    setHand((h) => [...h, card]);
+  };
+
+  const finishFight = (won) => {
+    if (won) {
+      const { finished } = completeBattle();
+      navigate(finished ? "/victory" : "/reward");
+      return;
+    }
+    navigate("/defeat");
+  };
+
+  const endTurn = () => {
+    if (phase !== "player" || busy.current || !combat) return;
+    busy.current = true;
+    setPhase("resolving");
+
+    const { combat: afterPlayer, log: playerLog } = resolvePlayerCards(combat, playArea);
+    setCombat(afterPlayer);
+    setLog((lines) => [...playerLog, ...lines].slice(0, 16));
+    const spent = playArea;
+    const leftoverHand = hand;
+    const leftoverDeck = deck;
+    const leftoverDiscard = discard;
+
+    later(400, () => {
+      if (afterPlayer.enemyHealth <= 0) {
+        setSprite("death");
+        later(1100, () => finishFight(true));
+        return;
+      }
+      if (afterPlayer.userHealth <= 0) {
+        later(400, () => finishFight(false));
+        return;
+      }
+
+      setPhase("enemy");
+      setSprite("attack");
+      const action = chooseEnemyAction(enemy, afterPlayer.frozen);
+      const { combat: afterEnemy, message } = resolveEnemyAction(afterPlayer, enemy, action);
+
+      later(1100, () => {
+        setCombat(afterEnemy);
+        setLog((lines) => [message, ...lines].slice(0, 16));
+        setSprite("idle");
+
+        if (afterEnemy.userHealth <= 0) {
+          later(500, () => finishFight(false));
+          return;
+        }
+
+        const drawn = drawToHand(leftoverDeck, leftoverHand, [...leftoverDiscard, ...spent]);
+        setDeck(drawn.deck);
+        setHand(drawn.hand);
+        setDiscard(drawn.discard);
+        setPlayArea([]);
+        setPhase("player");
+        busy.current = false;
+      });
+    });
+  };
+
+  if (!run || !enemy || !combat) return null;
+
+  const locked = phase !== "player";
+
+  return (
+    <Screen bg="/backgrounds/raina.gif" dim={0.42} rain className="battle-screen">
+      <div className="battle-layout">
+        <header className="battle-top">
+          <div>
+            <p className="kicker">
+              Sector {sector.current + 1}/4 // {run.runnerName}
+            </p>
+            <h2>{enemy.name}</h2>
+            <p className="muted">{enemy.title} — {enemy.text}</p>
+          </div>
+          <button className="btn btn-primary" type="button" disabled={locked} onClick={endTurn}>
+            {phase === "enemy" ? "Enemy turn" : "End turn"}
+          </button>
+        </header>
+
+        <section className="arena">
+          <div className="fighter fighter-player">
+            <StatBar label={run.runnerName} value={combat.userHealth} max={combat.maxUserHealth} armor={combat.userArmor} />
+            <img className="sprite player-sprite" src={playerSprite} alt="" />
+            <div className="chips">
+              {combat.damageBonus > 0 ? <span className="chip gold">+{combat.damageBonus} DMG</span> : null}
+              {combat.userArmor > 0 ? <span className="chip cyan">{combat.userArmor} ARM</span> : null}
+            </div>
+          </div>
+
+          <div className="terminal">
+            {log.map((line, i) => (
+              <p key={`${line}-${i}`}>{line}</p>
+            ))}
+          </div>
+
+          <div className="fighter fighter-enemy">
+            <StatBar
+              label={enemy.name}
+              value={combat.enemyHealth}
+              max={combat.maxEnemyHealth}
+              armor={combat.enemyArmor}
+              tone="enemy"
+            />
+            <img className={`sprite enemy-sprite is-${sprite}`} src={SPRITES[sprite]} alt="" />
+            <div className="chips">
+              {combat.frozen ? <span className="chip blue">JAMMED</span> : null}
+              <span className="chip magenta">{combat.enemyAttack} ATK</span>
+              {combat.enemyArmor > 0 ? <span className="chip cyan">{combat.enemyArmor} ARM</span> : null}
+            </div>
+          </div>
+        </section>
+
+        <section className="play-zone">
+          <p className="zone-label">Play zone — {playArea.length}/{MAX_PLAY_PER_TURN}</p>
+          <div className="card-row play-row">
+            {playArea.length ? (
+              playArea.map((card, index) => (
+                <Card
+                  key={card.uid}
+                  card={card}
+                  selected
+                  onClick={locked ? undefined : () => bounceToHand(index)}
+                />
+              ))
+            ) : (
+              <p className="muted">Choose up to two programs from your hand.</p>
+            )}
+          </div>
+        </section>
+
+        <section className="hand-zone">
+          <div className="zone-meta">
+            <p className="zone-label">Hand</p>
+            <p className="muted">
+              Deck {deck.length} · Discard {discard.length}
+            </p>
+          </div>
+          <div className="card-row hand-row">
+            {hand.map((card, index) => (
+              <Card
+                key={card.uid}
+                card={card}
+                onClick={locked ? undefined : () => playFromHand(index)}
+              />
+            ))}
+          </div>
+        </section>
+      </div>
+    </Screen>
+  );
+}
