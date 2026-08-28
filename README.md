@@ -12,7 +12,7 @@ npm install --prefix client
 npm run dev
 ```
 
-Then open [http://localhost:3000](http://localhost:3000).
+Vite prints the URL when it starts (http://localhost:5173 by default). If that port is taken, it moves to 5174, 5175, and so on — use the address in the terminal, not a hard-coded 3000.
 
 - **Start new run** — enter a handle and jack in. Progress is saved in the browser.
 - **Resume** — continue the run on this machine.
