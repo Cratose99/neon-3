@@ -1,0 +1,58 @@
+export const ENEMIES = [
+  {
+    id: 0,
+    name: "js@n",
+    title: "Street fixer",
+    health: 50,
+    actions: [1, 2],
+    attack: 7,
+    armor: 0,
+    armorGain: 2,
+    attackGain: 0,
+    additionalArmorGain: 0,
+    text: "First hunter on your trail. Hits hard enough to make you learn armor.",
+  },
+  {
+    id: 1,
+    name: "B@m",
+    title: "Corporate enforcer",
+    health: 100,
+    actions: [1, 2, 3],
+    attack: 10,
+    armor: 0,
+    armorGain: 6,
+    attackGain: 1,
+    additionalArmorGain: 0,
+    text: "Coalition muscle. Can overclock its attack mid-fight.",
+  },
+  {
+    id: 2,
+    name: "$yber",
+    title: "Coalition ghost",
+    health: 150,
+    actions: [1, 2, 3, 4],
+    attack: 13,
+    armor: 0,
+    armorGain: 9,
+    attackGain: 2,
+    additionalArmorGain: 2,
+    text: "A ghost in the net. Grows both fangs and plating if you let it live.",
+  },
+  {
+    id: 3,
+    name: "$pam",
+    title: "Prime asset",
+    health: 200,
+    actions: [1, 2, 3, 4],
+    attack: 15,
+    armor: 0,
+    armorGain: 10,
+    attackGain: 3,
+    additionalArmorGain: 3,
+    text: "The governments' last courier-killer. End the run here.",
+  },
+];
+
+export const PLAYER_MAX_HP = 100;
+export const MAX_PLAY_PER_TURN = 2;
+export const HAND_SIZE = 5;
