@@ -48,6 +48,11 @@ describe("deck helpers", () => {
 describe("player card resolution", () => {
   const combat = () => createCombat(ENEMIES[0]);
 
+  it("resolves two copies of the same program independently", () => {
+    const { combat: next } = play(combat(), CARDS.sqlInjection, CARDS.sqlInjection);
+    expect(next.enemyHealth).toBe(40);
+  });
+
   it("applies armor and damage in the same turn", () => {
     const { combat: next } = play(combat(), CARDS.firewall, CARDS.sqlInjection);
     expect(next.userArmor).toBe(3);

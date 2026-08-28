@@ -27,6 +27,7 @@ export default function Battle() {
   const enemy = Number.isInteger(sector.current) ? ENEMIES[sector.current] : null;
   const timers = useRef([]);
   const busy = useRef(false);
+  const table = useRef({ deck: [], hand: [], discard: [], playArea: [] });
 
   const [combat, setCombat] = useState(null);
   const [deck, setDeck] = useState([]);
@@ -37,6 +38,14 @@ export default function Battle() {
   const [log, setLog] = useState([]);
   const [sprite, setSprite] = useState("idle");
 
+  const syncTable = (next) => {
+    table.current = { ...table.current, ...next };
+    if ("deck" in next) setDeck(next.deck);
+    if ("hand" in next) setHand(next.hand);
+    if ("discard" in next) setDiscard(next.discard);
+    if ("playArea" in next) setPlayArea(next.playArea);
+  };
+
   useEffect(() => {
     if (!run || !enemy) {
       navigate("/");
@@ -44,10 +53,12 @@ export default function Battle() {
     }
     const drawn = drawToHand(shuffle(run.deck), [], []);
     setCombat(createCombat(enemy));
-    setDeck(drawn.deck);
-    setHand(drawn.hand);
-    setDiscard(drawn.discard);
-    setPlayArea([]);
+    syncTable({
+      deck: drawn.deck,
+      hand: drawn.hand,
+      discard: drawn.discard,
+      playArea: [],
+    });
     setPhase("player");
     setSprite("idle");
     setLog([`>> contact: ${enemy.name} // ${enemy.title}`]);
@@ -64,18 +75,27 @@ export default function Battle() {
     timers.current.push(id);
   };
 
-  const playFromHand = (index) => {
-    if (phase !== "player" || playArea.length >= MAX_PLAY_PER_TURN) return;
-    const card = hand[index];
-    setHand((h) => h.filter((_, i) => i !== index));
-    setPlayArea((p) => [...p, card]);
+  const playFromHand = (uid) => {
+    if (phase !== "player") return;
+    const { hand: held, playArea: played } = table.current;
+    if (played.length >= MAX_PLAY_PER_TURN || played.some((card) => card.uid === uid)) return;
+    const card = held.find((item) => item.uid === uid);
+    if (!card) return;
+    syncTable({
+      hand: held.filter((item) => item.uid !== uid),
+      playArea: [...played, card],
+    });
   };
 
-  const bounceToHand = (index) => {
+  const bounceToHand = (uid) => {
     if (phase !== "player") return;
-    const card = playArea[index];
-    setPlayArea((p) => p.filter((_, i) => i !== index));
-    setHand((h) => [...h, card]);
+    const { hand: held, playArea: played } = table.current;
+    const card = played.find((item) => item.uid === uid);
+    if (!card) return;
+    syncTable({
+      playArea: played.filter((item) => item.uid !== uid),
+      hand: [...held, card],
+    });
   };
 
   const finishFight = (won) => {
@@ -92,13 +112,13 @@ export default function Battle() {
     busy.current = true;
     setPhase("resolving");
 
-    const { combat: afterPlayer, log: playerLog } = resolvePlayerCards(combat, playArea);
+    const spent = table.current.playArea;
+    const leftoverHand = table.current.hand;
+    const leftoverDeck = table.current.deck;
+    const leftoverDiscard = table.current.discard;
+    const { combat: afterPlayer, log: playerLog } = resolvePlayerCards(combat, spent);
     setCombat(afterPlayer);
     setLog((lines) => [...playerLog, ...lines].slice(0, 16));
-    const spent = playArea;
-    const leftoverHand = hand;
-    const leftoverDeck = deck;
-    const leftoverDiscard = discard;
 
     later(400, () => {
       if (afterPlayer.enemyHealth <= 0) {
@@ -127,10 +147,12 @@ export default function Battle() {
         }
 
         const drawn = drawToHand(leftoverDeck, leftoverHand, [...leftoverDiscard, ...spent]);
-        setDeck(drawn.deck);
-        setHand(drawn.hand);
-        setDiscard(drawn.discard);
-        setPlayArea([]);
+        syncTable({
+          deck: drawn.deck,
+          hand: drawn.hand,
+          discard: drawn.discard,
+          playArea: [],
+        });
         setPhase("player");
         busy.current = false;
       });
@@ -194,12 +216,12 @@ export default function Battle() {
           <p className="zone-label">Play zone — {playArea.length}/{MAX_PLAY_PER_TURN}</p>
           <div className="card-row play-row">
             {playArea.length ? (
-              playArea.map((card, index) => (
+              playArea.map((card) => (
                 <Card
                   key={card.uid}
                   card={card}
                   selected
-                  onClick={locked ? undefined : () => bounceToHand(index)}
+                  onClick={locked ? undefined : () => bounceToHand(card.uid)}
                 />
               ))
             ) : (
@@ -216,11 +238,11 @@ export default function Battle() {
             </p>
           </div>
           <div className="card-row hand-row">
-            {hand.map((card, index) => (
+            {hand.map((card) => (
               <Card
                 key={card.uid}
                 card={card}
-                onClick={locked ? undefined : () => playFromHand(index)}
+                onClick={locked ? undefined : () => playFromHand(card.uid)}
               />
             ))}
           </div>
